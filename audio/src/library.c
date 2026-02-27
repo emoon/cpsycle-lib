@@ -39,30 +39,7 @@ int module_release(void* handle)
 	return GetLastError();
 }
 
-#elif defined(DIVERSALIS__OS__APPLE)
-
-#include <CoreFoundation/CoreFoundation.h>
-
-void* module_fp(void* handle, const char* name)
-{
-	return (void*)CFBundleGetFunctionPointerForName(
-		(CFBundleRef)handle, name);
-}
-
-void* module_load(const char* path, int* err)
-{
-	*err = 0;
-	return CFBundleCreate(NULL, path);
-}
-
-int module_release(void* handle)
-{
-	CFBundleUnloadExecutable((CFBundleRef)handle);
-	CFRelease((CFBundleRef)handle);
-	return 0;
-}
-
-#elif defined(DIVERSALIS__OS__LINUX)
+#elif defined(DIVERSALIS__OS__APPLE) || defined(DIVERSALIS__OS__LINUX)
 #include <dlfcn.h>
 
 void* module_fp(void* handle, const char* name)
