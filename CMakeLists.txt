@@ -14,58 +14,50 @@
 #   - C11 compiler
 #   - zlib (found via find_package)
 #   - pthreads on Unix
+#
+# Note: Warning suppression is left to the consuming project since compiler
+# flag conventions vary (GCC/Clang use -w, MSVC/clang-cl use /w).
 
 cmake_minimum_required(VERSION 3.16)
-project(cpsycle C)
 
 find_package(ZLIB REQUIRED)
 
-# Clang 16+ promotes some warnings to errors even with -w.
-if(CMAKE_C_COMPILER_ID MATCHES "Clang")
-    set(CPSYCLE_EXTRA_C_FLAGS
-        -Wno-incompatible-function-pointer-types
-        -Wno-int-conversion
-        -Wno-implicit-function-declaration
-    )
-endif()
-
 # --- cpsycle_container ---
-file(GLOB CONTAINER_SOURCES "container/src/*.c")
+file(GLOB CONTAINER_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/container/src/*.c")
 add_library(cpsycle_container STATIC ${CONTAINER_SOURCES})
-target_include_directories(cpsycle_container PUBLIC container/src)
+target_include_directories(cpsycle_container PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/container/src)
 set_target_properties(cpsycle_container PROPERTIES POSITION_INDEPENDENT_CODE ON)
-target_compile_options(cpsycle_container PRIVATE ${CPSYCLE_EXTRA_C_FLAGS})
 
 # --- cpsycle_file ---
-file(GLOB FILE_SOURCES "file/src/*.c")
+file(GLOB FILE_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/file/src/*.c")
 add_library(cpsycle_file STATIC ${FILE_SOURCES})
-target_include_directories(cpsycle_file PUBLIC file/src)
+target_include_directories(cpsycle_file PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/file/src)
 target_link_libraries(cpsycle_file PUBLIC cpsycle_container ZLIB::ZLIB)
 set_target_properties(cpsycle_file PROPERTIES POSITION_INDEPENDENT_CODE ON)
-target_compile_options(cpsycle_file PRIVATE ${CPSYCLE_EXTRA_C_FLAGS})
 
 # --- cpsycle_thread ---
-file(GLOB THREAD_SOURCES "thread/src/*.c")
+file(GLOB THREAD_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/thread/src/*.c")
 add_library(cpsycle_thread STATIC ${THREAD_SOURCES})
-target_include_directories(cpsycle_thread PUBLIC thread/src)
+target_include_directories(cpsycle_thread PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/thread/src)
 set_target_properties(cpsycle_thread PROPERTIES POSITION_INDEPENDENT_CODE ON)
-target_compile_options(cpsycle_thread PRIVATE ${CPSYCLE_EXTRA_C_FLAGS})
 
 # --- cpsycle_dsp ---
-file(GLOB DSP_SOURCES "dsp/src/*.c")
+file(GLOB DSP_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/dsp/src/*.c")
 if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64|amd64")
     list(FILTER DSP_SOURCES EXCLUDE REGEX ".*-sse2\\.c$")
 endif()
 add_library(cpsycle_dsp STATIC ${DSP_SOURCES})
-target_include_directories(cpsycle_dsp PUBLIC dsp/src)
+target_include_directories(cpsycle_dsp PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/dsp/src)
 target_link_libraries(cpsycle_dsp PUBLIC cpsycle_container)
 set_target_properties(cpsycle_dsp PROPERTIES POSITION_INDEPENDENT_CODE ON)
-target_compile_options(cpsycle_dsp PRIVATE ${CPSYCLE_EXTRA_C_FLAGS})
 
 # --- cpsycle_audio ---
-file(GLOB AUDIO_SOURCES "audio/src/*.c")
+file(GLOB AUDIO_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/audio/src/*.c")
 add_library(cpsycle_audio STATIC ${AUDIO_SOURCES})
-target_include_directories(cpsycle_audio PUBLIC audio/src driver)
+target_include_directories(cpsycle_audio PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/audio/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/driver
+)
 target_link_libraries(cpsycle_audio PUBLIC
     cpsycle_dsp
     cpsycle_file
@@ -73,18 +65,3 @@ target_link_libraries(cpsycle_audio PUBLIC
     cpsycle_container
 )
 set_target_properties(cpsycle_audio PROPERTIES POSITION_INDEPENDENT_CODE ON)
-target_compile_options(cpsycle_audio PRIVATE ${CPSYCLE_EXTRA_C_FLAGS})
-
-# Suppress warnings for all targets (this is third-party code)
-foreach(tgt cpsycle_container cpsycle_file cpsycle_thread cpsycle_dsp cpsycle_audio)
-    if(MSVC)
-        get_target_property(opts ${tgt} COMPILE_OPTIONS)
-        if(opts)
-            list(FILTER opts EXCLUDE REGEX "^-W")
-            set_target_properties(${tgt} PROPERTIES COMPILE_OPTIONS "${opts}")
-        endif()
-        target_compile_options(${tgt} PRIVATE /w)
-    else()
-        target_compile_options(${tgt} PRIVATE -w)
-    endif()
-endforeach()

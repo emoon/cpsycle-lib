@@ -29,7 +29,7 @@
 #define MODULEEXT ".dll"
 #elif defined DIVERSALIS__OS__APPLE
 #define SLASH "/"
-#define	".dylib"
+#define MODULEEXT ".dylib"
 #define _MAX_PATH 4096
 #else
 #define SLASH "/"
